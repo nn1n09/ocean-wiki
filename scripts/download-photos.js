@@ -1,6 +1,7 @@
 // 동물 사진을 모두 내려받아 public/images/animals에 넣고 출처를 credits.js에 적는다
-// 사용법: npm run photos   (이미 있는 사진은 건너뛴다)
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// 사용법: npm run photos              이미 있는 사진은 건너뛴다
+//         npm run photos -- 4 78 100  적은 번호만 다른 사진으로 바꾼다
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { findPhotos } from '../src/lib/photos.js';
@@ -23,8 +24,10 @@ if (existsSync(creditFile)) vm.runInNewContext(readFileSync(creditFile, 'utf8'),
 const credits = { ...saved.window.PHOTO_CREDITS }, missing = [];
 const save = () => writeFileSync(creditFile, `// 사진 아래에 표시할 출처입니다. 번호: '출처' 또는 번호: { text, url } 형식입니다.\n// 예) 1: '사진: 홍길동, CC BY 4.0',\nwindow.PHOTO_CREDITS = {\n${Object.entries(credits).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('\n')}\n};\n`);
 
-const todo = animals.filter(a => !readdirSync(dir).some(f => new RegExp(`^${a.id}\\.(jpe?g|png|webp)$`, 'i').test(f)));
-const photos = await findPhotos(todo);
+const change = process.argv.slice(2).map(Number);
+const filesOf = a => readdirSync(dir).filter(f => new RegExp(`^${a.id}\\.(jpe?g|png|webp)$`, 'i').test(f));
+const todo = animals.filter(a => change.length ? change.includes(a.id) : !filesOf(a).length);
+const photos = await findPhotos(todo, Object.fromEntries(change.map(id => [id, credits[id]?.url])));
 for (const a of todo) {
   try {
     const photo = photos[a.id];
@@ -33,7 +36,9 @@ for (const a of todo) {
     if (!r.ok) throw new Error(`내려받기 실패 ${r.status}`);
     const type = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[r.headers.get('content-type')?.split(';')[0]];
     if (!type) throw new Error('지원하지 않는 형식');
-    writeFileSync(new URL(`${a.id}.${type}`, dir), Buffer.from(await r.arrayBuffer()));
+    const image = Buffer.from(await r.arrayBuffer());
+    for (const old of filesOf(a)) unlinkSync(new URL(old, dir));   // 새 사진을 다 받은 뒤에 옛 사진을 지운다
+    writeFileSync(new URL(`${a.id}.${type}`, dir), image);
     credits[a.id] = photo.credit;
     save();
     console.log(`${a.id} ${a.name}: 완료`);

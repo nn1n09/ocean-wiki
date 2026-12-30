@@ -54,7 +54,14 @@ npm run photos
 npm run build
 ```
 
-마음에 들지 않는 사진은 같은 번호의 파일로 바꾸고 `credits.js`의 출처도 고칩니다.
+마음에 들지 않는 사진은 동물 번호를 적어 다른 사진으로 바꿉니다.
+
+```bash
+npm run photos -- 4 78 100
+npm run build
+```
+
+직접 고른 사진을 쓰려면 같은 번호의 파일로 바꾸고 `credits.js`의 출처도 고칩니다.
 
 ## 폴더 구조
 

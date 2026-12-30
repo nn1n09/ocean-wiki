@@ -5756,6 +5756,15 @@
 		140: "Humpback anglerfish",
 		144: "Mimic octopus"
 	};
+	var FILES = {
+		4: [
+			"File:Vaquita4 Olson NOAA.jpg",
+			"File:Vaquita6 Olson NOAA.jpg",
+			"File:Vaquita2 Olson NOAA.jpg"
+		],
+		78: ["File:FMIB 34085 Kogia breviceps, (Blainville) Gray Pygmy Sperm Whale.jpeg", "File:Kogia breviceps.jpg"],
+		100: ["File:Brown Bluff-2016-Tabarin Peninsula–Gentoo penguin (Pygoscelis papua) 03.jpg", "File:Gentoo Penguin Colony (16048405889).jpg"]
+	};
 	var chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 	var plain = (html) => (html || "").replace(/<[^>]*>/g, "").replace(/&quot;/g, "\"").replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 	async function ask(host, titles, params) {
@@ -5781,8 +5790,30 @@
 		}
 		return found;
 	}
-	async function findPhotos(animals) {
-		const photos = {};
+	var infoOf = (titles) => ask("commons.wikimedia.org", titles, {
+		prop: "imageinfo",
+		iiprop: "url|extmetadata",
+		iiurlwidth: 500
+	});
+	function toPhoto(info) {
+		const m = info.extmetadata || {};
+		return {
+			src: info.thumburl,
+			credit: {
+				text: `사진: ${plain(m.Artist?.value).slice(0, 80) || "작가 미상"}, ${plain(m.LicenseShortName?.value) || "사용 조건은 원본 참고"} (위키미디어 공용)`,
+				url: info.descriptionurl
+			}
+		};
+	}
+	async function findPhotos(animals, avoid = {}) {
+		const photos = {}, picked = animals.filter((a) => FILES[a.id]);
+		if (picked.length) {
+			const files = await infoOf(picked.flatMap((a) => FILES[a.id]));
+			for (const a of picked) {
+				const info = FILES[a.id].map((t) => files[t]?.imageinfo?.[0]).find((i) => i && i.descriptionurl !== avoid[a.id]);
+				if (info) photos[a.id] = toPhoto(info);
+			}
+		}
 		for (const titleOf of [(a) => TITLES[a.id] || a.sci, (a) => TITLES[a.id] && a.sci]) {
 			const left = animals.filter((a) => !photos[a.id] && titleOf(a));
 			if (!left.length) continue;
@@ -5794,22 +5825,10 @@
 				pilimit: 25
 			});
 			const fileOf = (a) => pages[titleOf(a)]?.pageimage && `File:${pages[titleOf(a)].pageimage}`;
-			const files = await ask("commons.wikimedia.org", left.map(fileOf).filter(Boolean), {
-				prop: "imageinfo",
-				iiprop: "url|extmetadata",
-				iiurlwidth: 500
-			});
+			const files = await infoOf(left.map(fileOf).filter(Boolean));
 			for (const a of left) {
 				const info = files[fileOf(a)]?.imageinfo?.[0];
-				if (!info) continue;
-				const m = info.extmetadata || {};
-				photos[a.id] = {
-					src: info.thumburl,
-					credit: {
-						text: `사진: ${plain(m.Artist?.value).slice(0, 80) || "작가 미상"}, ${plain(m.LicenseShortName?.value) || "사용 조건은 원본 참고"} (위키미디어 공용)`,
-						url: info.descriptionurl
-					}
-				};
+				if (info) photos[a.id] = toPhoto(info);
 			}
 		}
 		return photos;
@@ -5820,7 +5839,7 @@
 		"1": "1.jpg",
 		"2": "2.jpg",
 		"3": "3.jpg",
-		"4": "4.png",
+		"4": "4.jpg",
 		"5": "5.jpg",
 		"6": "6.jpg",
 		"7": "7.jpg",
@@ -5894,7 +5913,7 @@
 		"75": "75.jpg",
 		"76": "76.jpg",
 		"77": "77.jpg",
-		"78": "78.png",
+		"78": "78.jpg",
 		"79": "79.jpg",
 		"80": "80.jpg",
 		"81": "81.jpg",
@@ -5916,7 +5935,7 @@
 		"97": "97.jpg",
 		"98": "98.jpg",
 		"99": "99.jpg",
-		"100": "100.png",
+		"100": "100.jpg",
 		"101": "101.jpg",
 		"102": "102.jpg",
 		"103": "103.jpg",
